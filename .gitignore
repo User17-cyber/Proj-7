@@ -1,0 +1,8 @@
+# Old build snapshots: git history replaces them. v145 stays, it is the build input.
+santagata-gp.v*.html
+!santagata-gp.v145.html
+# Local build output for the HD download and scratch files
+dist/
+*.zip
+.DS_Store
+node_modules/
