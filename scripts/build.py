@@ -218,7 +218,7 @@ s=s.replace(old,"""function loadScript(src,ms){return new Promise((res,rej)=>{co
   t.src=src;t.onload=()=>end(true);t.onerror=()=>end(false);if(ms)to=setTimeout(()=>end(false),ms);document.head.appendChild(t);});}
 async function loadModelFile(id){const src=MODEL_FILES[id];
   for(let a=0;a<3;a++){if(typeof MODELS!=='undefined'&&MODELS[id])return;
-    try{await loadScript(a?src+(src.includes('?')?'&':'?')+'r='+a:src,60000);return;}catch(e){await new Promise(r=>setTimeout(r,1500*(a+1)));}}
+    try{await loadScript(a?src+(src.includes('?')?'&':'?')+'r='+a:src,180000);return;}catch(e){await new Promise(r=>setTimeout(r,1500*(a+1)));}}
   console.warn('model failed to load',src);}
 function loadModels(){
   const ids=Object.keys(MODEL_FILES),first=(CARS.find(c=>c.id==='civic-type-r')||{}).model;let done=0;const el=$('#loadMsg');

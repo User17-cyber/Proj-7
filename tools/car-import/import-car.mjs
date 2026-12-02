@@ -107,6 +107,51 @@ const SMOOTH = parseInt(arg('smooth', '0'), 10);
    faceted (the same corner carrying slightly different normals, a flat-shaded export) is not flagged kn, so the
    game rebuilds smooth normals for it instead. --key names the MODELS entry (e.g. hd:civic for the HD build). */
 const N16 = has('n16');
+/* --crease 40: before thinning, normals are rebuilt from the full-detail surface - every corner averages the faces
+   round its point within this many degrees of its own face, and a vertex on a sharper edge is split so both sides
+   stay crisp. Thinning then keeps those normals (header flag nt; the game uses them as they are). Authored normals
+   smoothed across door gaps, and normals re-derived from thinned faces, were what made bodies look shrink-wrapped. */
+const CREASE = parseFloat(arg('crease', '0'));
+/* --maxdev 0.0015: the most (in metres) thinning may move a visible surface (paint, glass, lights) off the source.
+   The old bound was 2% of the part's size - about 9 cm on a body - and those lumps are what reads as shrink-wrap.
+   Flat panels still thin out; curves keep what they need. The budget becomes a ceiling, not a target. */
+const MAXDEV = parseFloat(arg('maxdev', '0'));
+function creaseSplit(g, deg) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, UV = g.attributes.uv ? g.attributes.uv.array : null, I = g.index.array, nT = I.length, n = P.length / 3;
+  const canon = new Int32Array(n), seen = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(P[i*3] * 4e3) + ',' + Math.round(P[i*3+1] * 4e3) + ',' + Math.round(P[i*3+2] * 4e3); let c = seen.get(k); if (c === undefined) { c = seen.size; seen.set(k, c); } canon[i] = c; }
+  const C = seen.size, cc = new Int32Array(C + 1); for (let k = 0; k < nT; k++) cc[canon[I[k]] + 1]++; for (let c = 0; c < C; c++) cc[c + 1] += cc[c];
+  const ca = cc.slice(0, C), cl = new Int32Array(nT); for (let k = 0; k < nT; k++) cl[ca[canon[I[k]]]++] = k;
+  const F = new Float32Array(nT), A = new Float32Array(nT);
+  const ang = (ax, ay, az, bx, by, bz) => { const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz); if (!la || !lb) return 0; return Math.acos(Math.max(-1, Math.min(1, (ax*bx + ay*by + az*bz) / (la*lb)))); };
+  for (let t = 0; t < nT; t += 3) { const a = I[t]*3, b = I[t+1]*3, c = I[t+2]*3, ux = P[b]-P[a], uy = P[b+1]-P[a+1], uz = P[b+2]-P[a+2], vx = P[c]-P[a], vy = P[c+1]-P[a+1], vz = P[c+2]-P[a+2];
+    let fx = uy*vz - uz*vy, fy = uz*vx - ux*vz, fz = ux*vy - uy*vx; const l = Math.hypot(fx, fy, fz); if (!l) continue;
+    if (fx*(N[a]+N[b]+N[c]) + fy*(N[a+1]+N[b+1]+N[c+1]) + fz*(N[a+2]+N[b+2]+N[c+2]) < 0) { fx = -fx; fy = -fy; fz = -fz; }
+    F[t] = fx/l; F[t+1] = fy/l; F[t+2] = fz/l;
+    A[t] = ang(ux, uy, uz, vx, vy, vz); A[t+1] = ang(P[a]-P[b], P[a+1]-P[b+1], P[a+2]-P[b+2], P[c]-P[b], P[c+1]-P[b+1], P[c+2]-P[b+2]); A[t+2] = Math.max(0, Math.PI - A[t] - A[t+1]); }
+  const cs = Math.cos(deg * Math.PI / 180), CN = new Float32Array(nT * 3);
+  for (let k = 0; k < nT; k++) { const t = k - k % 3, fx = F[t], fy = F[t+1], fz = F[t+2], c = canon[I[k]]; let sx = 0, sy = 0, sz = 0;
+    if (fx || fy || fz) for (let j = cc[c]; j < cc[c+1]; j++) { const q = cl[j], u = q - q % 3, w = A[q]; if (!w) continue; if (F[u]*fx + F[u+1]*fy + F[u+2]*fz >= cs) { sx += F[u]*w; sy += F[u+1]*w; sz += F[u+2]*w; } }
+    let l = Math.hypot(sx, sy, sz); if (!l) { const v = I[k]*3; sx = N[v]; sy = N[v+1]; sz = N[v+2]; l = Math.hypot(sx, sy, sz) || 1; } CN[k*3] = sx/l; CN[k*3+1] = sy/l; CN[k*3+2] = sz/l; }
+  const vc = new Int32Array(n + 1); for (let k = 0; k < nT; k++) vc[I[k] + 1]++; for (let i = 0; i < n; i++) vc[i + 1] += vc[i]; const va = vc.slice(0, n), vl = new Int32Array(nT); for (let k = 0; k < nT; k++) vl[va[I[k]]++] = k;
+  const mc = Math.cos(6 * Math.PI / 180), ni = new Uint32Array(nT), op = [], on = [], ou = [];
+  for (let i = 0; i < n; i++) { const gs = [];
+    for (let j = vc[i]; j < vc[i+1]; j++) { const k = vl[j], x = CN[k*3], y = CN[k*3+1], z = CN[k*3+2]; let G = null; for (const h of gs) if (h.x*x + h.y*y + h.z*z >= mc) { G = h; break; }
+      if (!G) { G = { x, y, z, sx: 0, sy: 0, sz: 0, ks: [] }; gs.push(G); } G.sx += x; G.sy += y; G.sz += z; G.ks.push(k); }
+    for (const G of gs) { const l = Math.hypot(G.sx, G.sy, G.sz) || 1, v = op.length / 3; op.push(P[i*3], P[i*3+1], P[i*3+2]); on.push(G.sx/l, G.sy/l, G.sz/l); if (UV) ou.push(UV[i*2], UV[i*2+1]); else ou.push(0, 0); G.ks.forEach(k => ni[k] = v); } }
+  /* then two passes of smoothing the normal field, each normal moving halfway to the mean of its neighbours within
+     12 degrees: irons out faceting noise in the source mesh without touching creases or panel gaps */
+  { const m = op.length / 3, can2 = new Int32Array(m), s2 = new Map(); for (let i = 0; i < m; i++) { const k = Math.round(op[i*3] * 4e3) + ',' + Math.round(op[i*3+1] * 4e3) + ',' + Math.round(op[i*3+2] * 4e3); let c = s2.get(k); if (c === undefined) { c = s2.size; s2.set(k, c); } can2[i] = c; }
+    const C2 = s2.size, c2 = new Int32Array(C2 + 1); for (let k = 0; k < nT; k++) c2[can2[ni[k]] + 1]++; for (let c = 0; c < C2; c++) c2[c + 1] += c2[c]; const a2 = c2.slice(0, C2), l2 = new Int32Array(nT); for (let k = 0; k < nT; k++) l2[a2[can2[ni[k]]]++] = k;
+    const dc = Math.cos(12 * Math.PI / 180); let cur = Float32Array.from(on);
+    for (let it = 0; it < 2; it++) { const nx = new Float32Array(cur.length);
+      for (let i = 0; i < m; i++) { const x = cur[i*3], y = cur[i*3+1], z = cur[i*3+2], c = can2[i]; let sx = 0, sy = 0, sz = 0, q = 0;
+        for (let j = c2[c]; j < c2[c+1]; j++) { const k = l2[j], t = k - k % 3; for (let r = 0; r < 3; r++) { const v = ni[t + r]; if (v === i) continue; const vx = cur[v*3], vy = cur[v*3+1], vz = cur[v*3+2]; if (vx*x + vy*y + vz*z >= dc) { sx += vx; sy += vy; sz += vz; q++; } } }
+        let ox = x, oy = y, oz = z; if (q) { ox += .5 * (sx / q - x); oy += .5 * (sy / q - y); oz += .5 * (sz / q - z); } const l = Math.hypot(ox, oy, oz) || 1; nx[i*3] = ox / l; nx[i*3+1] = oy / l; nx[i*3+2] = oz / l; }
+      cur = nx; }
+    for (let i = 0; i < on.length; i++) on[i] = cur[i]; }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(op, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(on, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(ou, 2)); o.setIndex(new THREE.BufferAttribute(ni, 1));
+  return o; }
 const MKEY = arg('key', null);   // Taubin passes on the paint, for noisy (AI-generated) bodies
 /* --rimcut "regex=key,...": some models fold the wheels into a bigger mesh - the Gemera's carbon rims share one mesh
    with its carbon bodywork, its calipers one with the yellow trim. Triangles of a matching material that sit inside a
@@ -464,6 +509,7 @@ for (const [k, geos] of Object.entries(buckets)) {
     g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   } else g = BGU.mergeVertices(g, 1e-4);
+  let baked = false; if (CREASE > 0 && (KEEP.has(key) || NOSIMP)) { g = creaseSplit(g, CREASE); baked = true; }   // only parts kept whole: thinned ones get normals from their own faces in the game
   const pos = g.attributes.position; let idx = g.index.array; const before = idx.length / 3;
   const ratio = NOSIMP ? 1 : RATIO_SET[key] != null ? Math.min(1, RATIO_SET[key]) : KEEP.has(key) ? 1 : Math.min(1, (RATIO[key] ?? .7) * squeezeFor(key));
   if (ratio < 1) {
@@ -475,8 +521,9 @@ for (const [k, geos] of Object.entries(buckets)) {
     /* A malformed part - degenerate triangles, or indices past the vertex array -
        makes the simplifier assert. Keep it at full detail rather than losing the car. */
     try {
-      idx = MeshoptSimplifier.simplify(new Uint32Array(idx), pos.array, 3, target,
-        LOOSE ? 0.08 : NOLOCK ? MAXERR : PROTECT.has(key) ? 0.02 : 0.06, LOOSE || NOLOCK ? [] : ['LockBorder'])[0];
+      let tgt = target, err = LOOSE ? 0.08 : NOLOCK ? MAXERR : PROTECT.has(key) ? 0.02 : 0.06;
+      if (MAXDEV > 0 && PROTECT.has(key)) { tgt = Math.max(60, Math.floor(idx.length * 0.02 / 3) * 3); const bb = new THREE.Box3().setFromBufferAttribute(pos), sz = bb.getSize(new THREE.Vector3()); err = Math.min(err, MAXDEV / Math.max(sz.x, sz.y, sz.z, 1e-3)); }
+      idx = MeshoptSimplifier.simplify(new Uint32Array(idx), pos.array, 3, tgt, err, LOOSE || NOLOCK ? [] : ['LockBorder'])[0];
     } catch (e) { console.log('  note: could not simplify', k, '-', e.message); }
   }
   if (SMOOTH > 0 && key === 'paint') smoothPart(g, idx, SMOOTH);
@@ -487,7 +534,7 @@ for (const [k, geos] of Object.entries(buckets)) {
       np.push(pos.getX(v), pos.getY(v), pos.getZ(v)); nn.push(nor.getX(v), nor.getY(v), nor.getZ(v)); nu.push(uv.getX(v), uv.getY(v)); }
     ni.push(r); }
   const tris = ni.length / 3; total += tris; rows.push([group, key, before, tris]);
-  out.push({ group, key, np, nn, nu, ni, tris });
+  out.push({ group, key, np, nn, nu, ni, tris, nt: baked });
 }
 rows.sort((a, b) => b[3] - a[3]).forEach(r => console.log(String(r[3]).padStart(7), r[0].padEnd(5), r[1].padEnd(11), '(from', r[2] + ')'));
 console.log('total tris', total, '| pivots', JSON.stringify(pivots));
@@ -520,7 +567,7 @@ for (const p of out) {
   const N = N16 ? new Int16Array(n * 3) : new Int8Array(n * 3); const NQ = N16 ? 32767 : 127;
   for (let i = 0; i < n; i++) { const x = p.nn[i * 3], y = p.nn[i * 3 + 1], z = p.nn[i * 3 + 2], l = Math.hypot(x, y, z) || 1;
     N[i * 3] = Math.round(x / l * NQ); N[i * 3 + 1] = Math.round(y / l * NQ); N[i * 3 + 2] = Math.round(z / l * NQ); }
-  let kn = KEEP.has(p.key);
+  let kn = KEEP.has(p.key) && !(CREASE > 0);
   if (kn && N16) {   // faceted authored normals: let the game rebuild them
     const groups = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(p.np[i * 3] * 4e3) + ',' + Math.round(p.np[i * 3 + 1] * 4e3) + ',' + Math.round(p.np[i * 3 + 2] * 4e3);
       const gq = groups.get(k); if (gq) gq.push(i); else groups.set(k, [i]); }
@@ -533,7 +580,7 @@ for (const p of out) {
     if (soft / n > 0.2) { kn = false; console.log(`  ${p.group}|${p.key}: authored normals look faceted (${(soft / n * 100).toFixed(0)}% split), the game will rebuild them`); } }
   const U = new Int16Array(n * 2); for (let i = 0; i < n * 2; i++) U[i] = Math.round(Math.max(-8, Math.min(8, p.nu[i])) * 4096);
   const big = n > 65535, I = big ? new Uint32Array(p.ni) : new Uint16Array(p.ni);
-  header.parts.push({ group: p.group, key: p.key, n, tris: p.tris, mn: mn.map(v => +v.toFixed(5)), mx: mx.map(v => +v.toFixed(5)), big, ...(kn ? { kn: 1 } : {}), ...(N16 ? { n16: 1 } : {}),
+  header.parts.push({ group: p.group, key: p.key, n, tris: p.tris, mn: mn.map(v => +v.toFixed(5)), mx: mx.map(v => +v.toFixed(5)), big, ...(kn ? { kn: 1 } : {}), ...(p.nt ? { nt: 1 } : {}), ...(N16 ? { n16: 1 } : {}),
     po: push(P), no: push(N), uo: push(U), io: push(I) });
 }
 const hj = Buffer.from(JSON.stringify(header));

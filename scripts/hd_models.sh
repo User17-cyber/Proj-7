@@ -1,15 +1,16 @@
 #!/bin/zsh
-# HD car models for the downloadable build: every car re-converted from its original download with the
-# paint and glass at full source detail, their authored normals kept, and all normals stored 16-bit.
-# Output: models-hd/<id>.js registering MODELS['hd:<id>']. Usage: scripts/hd_models.sh [id ...]
+# Car models (v187): every car re-converted from its original download with the paint and glass at full source
+# detail - thinning a body, however its normals are made, shows as crumpled shrink-wrap in a mirror clear coat -
+# their normals rebuilt from the full surface with crisp creases (--crease 40), and all normals stored 16-bit.
+# Output: models/<id>.js (MODELS['<id>']). Usage: scripts/hd_models.sh [id ...]
 # Zipped downloads are unpacked under $SRC/<id> first; textures cut out of the shipped models live in $SRC too.
 D=~/Downloads
 SRC=${SRC:-/private/tmp/claude-501/-Users-ryanmcdonald/a94ec6d9-fe57-40e6-863d-149344841278/scratchpad/hd/src}
-O=${0:A:h:h}/models-hd; mkdir -p $O
+O=${0:A:h:h}/models; mkdir -p $O
 cd ~/.claude/skills/car-model-import/scripts
 want=("$@")
 run(){ id=$1; shift; [[ ${#want} -gt 0 && ${want[(Ie)$id]} -eq 0 ]] && return
-  echo "######## $id"; node import-car.mjs --id $id --key hd:$id --n16 --keep ${KEEP:-paint,glass} --budget ${BUD:-400000} "$@" --out $O/$id.js 2>&1 | grep -v -E '^THREE|TGA' | grep -E 'faceted|total tris|wrote|WARN|check|error|Error' ; }
+  echo "######## $id"; node import-car.mjs --id $id --n16 --crease 40 --keep ${KEEP:-paint,glass} --budget ${BUD:-250000} "$@" --out $O/$id.js 2>&1 | grep -v -E '^THREE|TGA' | grep -E 'faceted|total tris|wrote|WARN|check|error|Error' ; }
 
 run a4b5 --in $SRC/a4b5/scene.gltf --scale 0.9 --zstretch 1 --ground --map '^Metal\.001$=rim,^Metal-dark\.001$=rim,^MetalStainlessSteelBrushedElongated005_2K(\.001)?$=disc'
 run m3e46 --in $SRC/m3e46/scene.gltf --scale 0.907 --zstretch 1 --ground --weld 0.001
@@ -24,10 +25,10 @@ run defender110 --in $D/land_rover_defender_110/scene.gltf --scale 0.1217 --grou
 run defender90 --in $D/land_rover_defender_90_lowpoly/scene.gltf --scale 1.22 --ground --nosimp --map '^Object_(68|72|76|80)$=tire,^Material\.002$=paint,^Material\.003$=plate,^rubber$=base,^Material\.001$=rim,^Material$=base,^material_0$=chrome,^ORANGE$=orangeglass,^ORANGE\.001$=red,^ORANGE\.002$=light,^Material\.007$=lamp,^Material\.005$=red,^GLASS$=glass,^GLASS\.001$=chrome,^Material\.004$=orangeglass'
 run gle63 --in $D/mercedes-amg_gle_63_coupe_2022/scene.gltf --roty 90 --ground --weld 0.001 --drop '^(Object_4|Object_25)$|^(Seat|Interior|Steering)' --map '^Object_20$=grille,^Object_12$=red,^Material_2125660675$=paint,^Material_2125641720$=caliper,^plasticB$=trim,^Material_212565056834$=base,^Material_2125648019$=tire,^Material_2125651335$=tire,^Material_2125663859$=rim,^Iron_Clean_Distorted$=disc,^Material_2125648019\.001$=plate,^04_-_Default$=plate,^Material_2125656983$=lamp,^565625660666$=clearglass,^Wardmetal2$=chrome,^Material_2125648194$=redglass,^Red_Light22$=red,^Material_2125660666$=glass,^Material_2125660006$=glass,^07_-_Default777$=chrome,^Material_2125654726$=base,^Standard_20$=chrome'
 run murcisv --in $D/lamborghini_murcielago_sv_unfinished/scene.gltf --car murcielago-sv --ground --weld 0.0005 --drop '^(Object_12)$|^Material\.002$' --zsplit '^Multicoated_glass$=clearglass/redglass' --map '^Object_66$=grille,^Object_10$=base,^Car_Paint_With_Flakes$=paint,^Brushed_Aluminum$=rim,^roda$=tire,^pretopuro$=base,^material_0$=badge,^Material\.001$=light,^Basic_glass$=glass,^Material$=red,^black\.glossy$=trim,^espelho$=chrome,^Metal_Paint$=chrome'
-run f550 --in $D/1996_ferrari_550_maranello/scene.gltf --car f550 --ground --weld 0.002 --flip yes
+KEEP=paint run f550 --maxdev 0.0008 --in $D/1996_ferrari_550_maranello/scene.gltf --car f550 --ground --weld 0.002 --flip yes
 run veyron --in $D/bugatti_veyron/scene.gltf --scale 0.1565 --car veyron --ground --map 'blinn1SG=paint,blinn3SG=trim,lambert2SG=tire,blinn2SG=rim,blinn5SG=glass,blinn4SG=chrome'
 run centenario --in $D/free__lamborghini_centenario_lp-770/scene.gltf --car centenario --ground --map 'Carbon_R=paint,^material$=rim,CRBN_JANTE=rim,pneu=tire,TIRE32=caliper,LIGT_RED=redglass,LIGT_BLC=light,Carbon_M=carbon'
-KEEP=glass BUD=450000 run gt40 --in $D/ford_gt40_mk_ii/scene.gltf --roty 90 --drop '^(Interior|Engine)' --car gt40 --ground --weld 0.001 --dedupe --nolock --maxerr 1 --map 'Sketch-BODY=paint,REDLIGHTS=redglass,LIGHTSNOopacity=light,Sketch-LIGHTS=light,Sketch-GLASS=glass'
+KEEP=glass BUD=450000 run gt40 --maxdev 0.001 --smooth 10 --in $D/ford_gt40_mk_ii/scene.gltf --roty 90 --drop '^(Interior|Engine)' --car gt40 --ground --weld 0.001 --dedupe --nolock --maxerr 1 --map 'Sketch-BODY=paint,REDLIGHTS=redglass,LIGHTSNOopacity=light,Sketch-LIGHTS=light,Sketch-GLASS=glass'
 run lada2107 --in $D/lada_2107/scene.gltf --car lada2107 --scale 0.93 --ground --flip yes --map 'BaseColorCuzov=paint,hrom=chrome,zerkalo=chrome,rezina=tire,Wheel_0=rim,plastik=trim,steclo=glass,indicator=base,obshivka=base,povorotniki=orangeglass,material_14=orangeglass,stopari=red,svet=light,Fari=light,base_g_0=grille'
 run mx5 --in $D/mazda_miata_mx-5_na/scene.gltf --car mx5 --scale 0.0146 --ground --flip yes --drop '^Plane' --map 'Material\.014=tire,Material\.015=rim,Material\.017=disc,Material\.002=paint,Material\.001=trim,Material\.010=glass,Material\.004=glass,Material\.013=light,Material\.008=redglass,Material\.009=redglass,Material\.005=base,Material\.012=trim'
 run volvo240 --in $D/volvo_240_styled_sedan_car_downloadable/scene.gltf --car volvo240 --scale 0.0099 --ground --drop '^(Cube0(2[015-9]|3[0-9]|4[0-5])|Circle00[4-7]|Cylinder00[4-7])(_|$)' --map '^Cylinder=tire,^Circle=rim,main_body=paint,black=trim,metal=chrome,headlights_texture=light,tail_lights=redglass,number_plate=plate,yellow=plate,plate_letters=plate,glass=glass'
