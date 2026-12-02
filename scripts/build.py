@@ -236,12 +236,25 @@ for old,new in [("else if(state.screen==='race')togglePause();else if(state.scre
     ("Engine idling. Esc resumes.","Engine idling. Esc or P resumes, G goes to the garage.")]:
     assert s.count(old)==1
     s=s.replace(old,new)
+# v185: Cinematic graphics (src/hd_*.js). The loader reads 16-bit normals (HD models), every part's normals go through
+# carNormals (angle-weighted, then smoothed within 24 degrees), the player's car uses its HD model once one has loaded,
+# and every Ultra check also holds on Cinematic, which sits above Ultra in the Graphics setting.
+for old,new in [("N=new Int8Array(B,base+p.no,n*3)","N=p.n16?new Int16Array(B,base+p.no,n*3):new Int8Array(B,base+p.no,n*3)"),
+    ("for(let i=0;i<n*3;i++)nor[i]=N[i]/127;","for(let i=0;i<n*3;i++)nor[i]=N[i]/(p.n16?32767:127);"),
+    ("fixWinding(h);h.parts.forEach(p=>{if(!p.kn)smoothNormals(p.geo);});","fixWinding(h);h.parts.forEach(p=>carNormals(p));"),
+    ("const h=loadModel(car.variant?car.model+'|'+car.variant:car.model)","const h=loadModel(hdModelId(car,withLights))"),
+    ("['Graphics',()=>({ultra:'Ultra',high:'High',medium:'Medium',low:'Low'})[state.gfx],()=>{applyGfx({ultra:'high',high:'medium',medium:'low',low:'ultra'}[state.gfx]);}]",
+     "['Graphics',()=>({cinematic:'Cinematic',ultra:'Ultra',high:'High',medium:'Medium',low:'Low'})[state.gfx],()=>{applyGfx({cinematic:'ultra',ultra:'high',high:'medium',medium:'low',low:'cinematic'}[state.gfx]);}]")]:
+    assert s.count(old)==1,old[:60]
+    s=s.replace(old,new)
+assert s.count("state.gfx==='ultra'")==4
+s=s.replace("state.gfx==='ultra'","(state.gfx==='ultra'||state.gfx==='cinematic')")
 old="loadModels().then(()=>{refreshMoney();"
 assert s.count(old)==1
 s=s.replace(old,"loadModels().then(()=>{window.sgpOpen=true;refreshMoney();")
 mark='Object.keys(INT_PLANS).forEach(b=>intRegister(b,INT_PLANS[b]));\n'
 assert s.count(mark)==1
-mods=''.join((root/'src'/f).read_text().rstrip('\n')+'\n' for f in ['estates.js','azur.js','azur_rear.js','hangar.js','contracts.js','estates_tail.js','rocket.js','slots.js','rivals.js','variants.js','autoreg_scenes.js','autoreg_fx.js','autoreg.js','metro.js','open_core.js','open_props.js','open_tracks.js','fr_play.js'])
+mods=''.join((root/'src'/f).read_text().rstrip('\n')+'\n' for f in ['estates.js','azur.js','azur_rear.js','hangar.js','contracts.js','estates_tail.js','rocket.js','slots.js','rivals.js','variants.js','autoreg_scenes.js','autoreg_fx.js','autoreg.js','metro.js','open_core.js','open_props.js','open_tracks.js','fr_play.js','hd_cars.js','hd_env.js','hd_post.js','hd_world.js'])
 s=s.replace(mark,mark+mods+"TRACKS.forEach(t=>{if(!t.km)try{t.km=trackGeom(t).len/1000;}catch(e){}});renderTracks();\n")
 (root/'santagata-gp.html').write_text(s)
 print(len(s))

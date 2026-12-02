@@ -6,3 +6,5 @@ dist/
 *.zip
 .DS_Store
 node_modules/
+models-hd/
+.helpers-tmp.js

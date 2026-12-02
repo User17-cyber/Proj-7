@@ -101,7 +101,13 @@ const LOOSE = has('loose');
 const DEDUPE = has('dedupe');   // SketchUp-style exports: every face also drawn back-to-front on the same corners
 const NOLOCK = has('nolock');
 const MAXERR = parseFloat(arg('maxerr', '0.08'));   // with --nolock: the simplifier's error bound (1 = none)   // simplify across open borders (islanded CAD exports) without the sloppy pass's crumpling
-const SMOOTH = parseInt(arg('smooth', '0'), 10);   // Taubin passes on the paint, for noisy (AI-generated) bodies
+const SMOOTH = parseInt(arg('smooth', '0'), 10);
+/* --n16: normals stored as 16-bit (header flag n16) instead of 8-bit. 8-bit steps of ~0.45 degrees show as a fine
+   ripple in a mirror-like clear coat; 16-bit is exact at any scale. A kept part whose authored normals turn out
+   faceted (the same corner carrying slightly different normals, a flat-shaded export) is not flagged kn, so the
+   game rebuilds smooth normals for it instead. --key names the MODELS entry (e.g. hd:civic for the HD build). */
+const N16 = has('n16');
+const MKEY = arg('key', null);   // Taubin passes on the paint, for noisy (AI-generated) bodies
 /* --rimcut "regex=key,...": some models fold the wheels into a bigger mesh - the Gemera's carbon rims share one mesh
    with its carbon bodywork, its calipers one with the yellow trim. Triangles of a matching material that sit inside a
    wheel's cylinder are cut out and given to that wheel under the key named. */
@@ -511,10 +517,23 @@ for (const p of out) {
   for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const v = p.np[i * 3 + a]; mn[a] = Math.min(mn[a], v); mx[a] = Math.max(mx[a], v); }
   const P = new Int16Array(n * 3);
   for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) P[i * 3 + a] = Math.round((p.np[i * 3 + a] - mn[a]) / Math.max(1e-6, mx[a] - mn[a]) * 65535 - 32768);
-  const N = new Int8Array(n * 3); for (let i = 0; i < n * 3; i++) N[i] = Math.round(Math.max(-1, Math.min(1, p.nn[i])) * 127);
+  const N = N16 ? new Int16Array(n * 3) : new Int8Array(n * 3); const NQ = N16 ? 32767 : 127;
+  for (let i = 0; i < n; i++) { const x = p.nn[i * 3], y = p.nn[i * 3 + 1], z = p.nn[i * 3 + 2], l = Math.hypot(x, y, z) || 1;
+    N[i * 3] = Math.round(x / l * NQ); N[i * 3 + 1] = Math.round(y / l * NQ); N[i * 3 + 2] = Math.round(z / l * NQ); }
+  let kn = KEEP.has(p.key);
+  if (kn && N16) {   // faceted authored normals: let the game rebuild them
+    const groups = new Map(); for (let i = 0; i < n; i++) { const k = Math.round(p.np[i * 3] * 4e3) + ',' + Math.round(p.np[i * 3 + 1] * 4e3) + ',' + Math.round(p.np[i * 3 + 2] * 4e3);
+      const gq = groups.get(k); if (gq) gq.push(i); else groups.set(k, [i]); }
+    let soft = 0; const lo = Math.cos(2 * Math.PI / 180), hi = Math.cos(35 * Math.PI / 180);
+    for (const gq of groups.values()) { if (gq.length < 2) continue; let s = false;
+      for (let a = 0; a < gq.length && !s; a++) for (let b = a + 1; b < gq.length; b++) { const i = gq[a], j = gq[b];
+        const d = (p.nn[i * 3] * p.nn[j * 3] + p.nn[i * 3 + 1] * p.nn[j * 3 + 1] + p.nn[i * 3 + 2] * p.nn[j * 3 + 2]) / ((Math.hypot(p.nn[i * 3], p.nn[i * 3 + 1], p.nn[i * 3 + 2]) || 1) * (Math.hypot(p.nn[j * 3], p.nn[j * 3 + 1], p.nn[j * 3 + 2]) || 1));
+        if (d < lo && d > hi) { s = true; break; } }
+      if (s) soft += gq.length; }
+    if (soft / n > 0.2) { kn = false; console.log(`  ${p.group}|${p.key}: authored normals look faceted (${(soft / n * 100).toFixed(0)}% split), the game will rebuild them`); } }
   const U = new Int16Array(n * 2); for (let i = 0; i < n * 2; i++) U[i] = Math.round(Math.max(-8, Math.min(8, p.nu[i])) * 4096);
   const big = n > 65535, I = big ? new Uint32Array(p.ni) : new Uint16Array(p.ni);
-  header.parts.push({ group: p.group, key: p.key, n, tris: p.tris, mn: mn.map(v => +v.toFixed(5)), mx: mx.map(v => +v.toFixed(5)), big, ...(KEEP.has(p.key) ? { kn: 1 } : {}),
+  header.parts.push({ group: p.group, key: p.key, n, tris: p.tris, mn: mn.map(v => +v.toFixed(5)), mx: mx.map(v => +v.toFixed(5)), big, ...(kn ? { kn: 1 } : {}), ...(N16 ? { n16: 1 } : {}),
     po: push(P), no: push(N), uo: push(U), io: push(I) });
 }
 const hj = Buffer.from(JSON.stringify(header));
@@ -528,7 +547,7 @@ const tex = {};
   tex[k] = `data:${mime};base64,` + fs.readFileSync(file).toString('base64');
 });
 const b64 = bin.toString('base64');
-const js = `MODELS.${ID}={tex:${JSON.stringify(tex)},data:"${b64}"};\n`;
+const js = `MODELS[${JSON.stringify(MKEY || ID)}]={tex:${JSON.stringify(tex)},data:"${b64}"};\n`;
 fs.writeFileSync(OUT, js);
 console.log('wrote', OUT, (js.length / 1e6).toFixed(2), 'MB  (binary', (bin.length / 1e6).toFixed(2), 'MB)');
-if (js.length > 6e6) console.log('WARNING: over 6 MB — lower --budget, the page must stay under 16 MB total');
+if (js.length > 6e6 && !N16) console.log('WARNING: over 6 MB — lower --budget, the page must stay under 16 MB total');
