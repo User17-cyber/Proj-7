@@ -13,7 +13,7 @@ s=s.replace(old,'r.catchUp=(mine-(r.lap*n+r.idx))*track.ds>90;});if(!g.done)g.po
 # the newer cars: their model files, and their entries after the v128 supercars
 old="gemera:'models/gemera.js'};"
 assert s.count(old)==1
-s=s.replace(old,"gemera:'models/gemera.js',\n  "+','.join(f"{k}:'models/{k}.js'" for k in ['f550','testarossa','miura','reventon','veyron','centenario','gt40','nevera','amgone','roadster','lada2107','niva','volvo240','mx5','mini68','ae86','svj','civic','defender90','gle63','defender110','murcisv','a4b5','m3e46','quattro','m3e30','amggt','p930','r8','sl300'])+"};")
+s=s.replace(old,"gemera:'models/gemera.js',\n  "+','.join(f"{k}:'models/{k}.js'" for k in ['f550','testarossa','miura','reventon','veyron','centenario','gt40','nevera','amgone','lada2107','niva','volvo240','mx5','mini68','ae86','svj','civic','defender90','gle63','defender110','murcisv','a4b5','m3e46','quattro','m3e30','amggt','p930','r8','sl300'])+"};")
 old='const MPH=2.23694, G=9.81'
 assert s.count(old)==1
 s=s.replace(old,(root/'src'/'newcars.js').read_text()+old)

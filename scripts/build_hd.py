@@ -39,7 +39,7 @@ open(os.path.join(OUT, 'README.txt'), 'w').write(
     "Sant'Agata GP - HD edition\n\n"
     "Open index.html in Chrome, Edge or Safari (double-click it; no install or server needed).\n"
     "Graphics start on Cinematic: full-detail car bodies, image-based light from the real\n"
-    "surroundings, glossy garage floors, depth of field, light shafts, rain and wet roads.\n"
+    "surroundings, glossy garage floors, light shafts, rain and wet roads.\n"
     "Settings > Graphics steps down to Ultra / High / Medium / Low on slower machines.\n"
     "A discrete GPU and WebGL2 are recommended for Cinematic.\n")
 

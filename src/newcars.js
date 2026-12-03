@@ -19,12 +19,7 @@ CARS.push(
   blurb:'Four motors, one per wheel, and torque vectoring that decides each one a hundred times a second. Silent, and quicker to sixty than anything else on the road.'},
  {id:'amg-one',model:'amgone',cost:3200000,make:'Mercedes-AMG',credit:SKF('Mercedes Amg One','3dblender_1'),eng:'hybrid',cla:1.3,dims:[4.756,2.01,1.261,2.72],style:{hl:'bar',tl:'bar',ex:'center2',rim:'y5'},name:'ONE',year:2022,handling:90,ps:1063,kg:1695,zero60:2.8,top:219,gears:7,drive:'AWD',engine:'1.6 turbo V6 hybrid',cyl:6,type:'hyper',wing:0,paint:7,
   blurb:'A Formula One power unit in a road car: the 1.6 V6 revs to 11,000, with four electric motors and an active wing. It has to idle at 1,200 rpm to stay alive.'});
-/* ---- Tesla Roadster 2.0 (v154): the rocket-assisted one, $10M and not for racing. Track and drag races refuse
-   it; it drives and flies (rocket.js) in free roam and on the Autostrada only, and never appears as a rival. ---- */
-CARS.push({id:'roadster',model:'roadster',cost:10000000,make:'Tesla',noRace:true,noAI:true,rocket:true,fit60:1.9,launchG:2.4,
-  credit:SKF('Tesla Roadster 2.0','gmmichaelonearth')+'; wheels: '+SKF('Tesla Roadster fly wheels','minchou19'),
-  eng:'hybrid',cla:.8,dims:[4.5,1.94,1.11,2.98],style:{hl:'bar',tl:'bar',ex:'center2',rim:'y5'},name:'Roadster 2.0',year:2026,handling:78,ps:2000,kg:1900,zero60:.8,top:250,gears:2,drive:'AWD',engine:'three electric motors + cold-gas thrusters',cyl:8,type:'hyper',wing:0,paint:0,
-  blurb:'Revealed at a SpaceX test site: three motors, sixty in 0.8 seconds, and cold-gas rockets that lift it off the road and fly it. Not allowed on the grid: free roam and the Autostrada only.'});
+/* the Tesla Roadster 2.0 (v154) was taken out in v188; noRace cars are still refused a grid */
 {const sr=startRace;startRace=function(){const c=CARS[state.carIdx];
   if(c&&c.noRace&&carOwned(c)&&(state.mode==='track'||state.mode==='drag')){toast(`The ${c.name} can't race · take it to Free roam or the Autostrada`);return;}
   return sr.apply(this,arguments);};}
@@ -97,25 +92,23 @@ CARS.push(
   gallardo:'e6a7d7e98f4c46ca841eb930184b0f09','p1-gtr':'d805bec04cf5407fa7c036c20c726d39',chiron:'374890e62c5a44e9a739ca638b6e0a18',urus:'914bbca2f7f54783a00062a695bae0ea',slr:'378c7f3227a24ebe9859b4f9b936b2ef',
   sesto:'d96a03102e744dccae648c381a734d1c',cc850:'a6a3561352084a0a9a32d57e4a75b478',gemera:'8bae74bd359940508717afb5c1f212a3',f550:'6933508ef0124e638b01bd93ab0fbb15',testarossa:'1786b089bfbb40ea9ecd9dc4f4e73127',
   miura:'b66505649b6944bba4e5b4f04d748eb7',reventon:'3f80473b60714a758cfe4ba66c2ecd6a',veyron:'dcd46c60fcc9416e8750aed2e04f7071',centenario:'f70732dbd53c4c9daef0b9904d51dd5a',gt40:'0be4262997c24714b377ea7144d251e4',
-  nevera:'a56cbbb94174426c8011031ca6ca24ac','amg-one':'77b02e5a555d4819b490f67eeb348d22',roadster:['8d5da3904e434fc3830edf558cb9014d','31a0476f5fd14fc282e799b8ae4ae4f3'],
-  lada2107:'31201f80892b404a8e49c272490a664c',niva:'26ebf5872bce4ff4ad2baee41882d6b2',
+  nevera:'a56cbbb94174426c8011031ca6ca24ac','amg-one':'77b02e5a555d4819b490f67eeb348d22',lada2107:'31201f80892b404a8e49c272490a664c',niva:'26ebf5872bce4ff4ad2baee41882d6b2',
   volvo240:'66697669831b47cea7874fc8c4544e74',mx5:'d51fcd44b74f4daf8012c41e0400c041',mini68:'34651008e7074c03ab3aa7e1795dbd00',ae86:'a5737bf3cc9b4179a6e5ebe173ff70d9','civic-type-r':'770a5c9b025449f59769d8cd27d915bb',defender90:'88e5f30687ec4d508cebafa876e014d6',defender110:'5773ec04488b46148816b5f7a9f3f44f','murcielago-sv':'4263293f04ec4534a67be725853dc5c3','chiron-ss':'374890e62c5a44e9a739ca638b6e0a18',gle63:'ac4667c76f4e4e6c813ff3e72bc07ff8',ultimae:'784e4656aca649cca55d6b18740a19b2','aventador-svj':'784e4656aca649cca55d6b18740a19b2',
   'a4-b5':'b5861ddefcb8478b858b3150aa44cd7f','m3-e46':'f1b00ff37d504629b10031da32bc7497',
   quattro:'b9ccdd8ddc154ee99ab153794042fd07','m3-e30':'ac3c7013434e403e8faff87948caf422','amg-gt':'4d9e0a8cf9a844149bf6630da83eb97b',
   p930:'8568d9d14a994b9cae59499f0dbed21e',r8:'e17e438f076f4427a58d93aa779edaed','300sl':'505241c829c540a4921533000736904e'};
   const GONE=['murcielago','carrera-gt','ford-gt','zonda-cinque','f1-lm'];
-  const FIX={revuelto:SKF('Free Lamborghini Revuelto','ALIEEEN'),testarossa:SKF('Ferrari Testarossa 84 Low Poly','kekis69 (now kekomag)'),
-    roadster:SKF('Tesla Roadster 2.0 (Will be enchanced soon)','Michael (gmmichaelonearth)')+'; wheels: '+SKF('Tesla Roadster fly wheels','minchou19')};
+  const FIX={revuelto:SKF('Free Lamborghini Revuelto','ALIEEEN'),testarossa:SKF('Ferrari Testarossa 84 Low Poly','kekis69 (now kekomag)')};
   CARS.forEach(c=>{if(SRC[c.id])c.src=SRC[c.id];if(GONE.includes(c.id))c.gone=true;if(FIX[c.id])c.credit=FIX[c.id];});}
 /* ---- The Aventador SVJ and Ultimae drew on a model taken from a mobile racing game (no credit, no licence). Both now
    use SDC's own SVJ, CC BY 4.0. The Huracán STO and Jesko keep theirs: no clean free alternative exists yet. ---- */
 CARS.forEach(c=>{if(c.id==='ultimae'||c.id==='aventador-svj'){c.model='svj';c.credit=SKF('Lamborghini Aventador SVJ SDC ( FREE )','SDC PERFORMANCE™️');}});
 /* The 126p and the 2CV left the garage in v165: anyone who bought one gets back what they paid for it and its parts, once. */
-const GONE_CARS={fiat126:{cost:8000},citroen2cv:{cost:12000}};
+const GONE_CARS={fiat126:{cost:8000,name:'126p'},citroen2cv:{cost:12000,name:'2CV'},roadster:{cost:10000000,name:'Roadster 2.0'}};
 {const mo=migrateOwned;migrateOwned=function(){const r=mo.apply(this,arguments);
-  let back=0;for(const id in GONE_CARS){const c=GONE_CARS[id],mine=econ.owned[id];
-    if(econ.cars[id]){back+=c.cost;delete econ.cars[id];}
+  let back=0;const left=[];for(const id in GONE_CARS){const c=GONE_CARS[id],mine=econ.owned[id];
+    if(econ.cars[id]||mine)left.push(c.name);if(econ.cars[id]){back+=c.cost;delete econ.cars[id];}
     if(mine){for(const slot in mine)for(const pid in mine[slot]){const o=SHOP[slot]&&SHOP[slot].opts.find(x=>x.id===pid);if(o)back+=partPrice(o,c);}delete econ.owned[id];}
     delete econ.equip[id];}
-  if(back){econ.money+=back;saveEcon();setTimeout(()=>{try{toast(`The 126p and 2CV have left the garage · ${fmtMoney(back)} refunded`);}catch(e){}},1500);}
+  if(back){econ.money+=back;saveEcon();setTimeout(()=>{try{toast(`The ${left.join(' and ')} ${left.length>1?'have':'has'} left the garage · ${fmtMoney(back)} refunded`);}catch(e){}},1500);}
   if(!econ.cars['civic-type-r']){if(store.get('money',null)!==null)econ.cars['huracan-evo']=1;econ.cars['civic-type-r']=1;saveEcon();}return r;};}
