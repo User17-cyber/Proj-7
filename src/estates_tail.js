@@ -21,5 +21,12 @@ Object.keys(EST_SIG).forEach(b=>{intRegister(b,INT_PLANS[b]);const D=INT_DESIGNS
   if(R)R.items=[];const need={};D.items.forEach(it=>need[it.k]=(need[it.k]||0)+1);Object.keys(need).forEach(k=>{const short=need[k]-inStorage(k);if(short>0)decor.inv[k]=(decor.inv[k]||0)+short;});
   intApply('neonarcade',D,false);decor.rooms.neonarcade.hg1=1;saveDecor();}
  else if(R&&!R.hg1)R.hg1=1;}
-/* every Maison Azur and hangar laid out from now on is already in the new rooms */
-{const ia=intApply;intApply=function(gid){const r=ia.apply(this,arguments),b=extBase(gid),R=decor.rooms[gid];if(R&&b==='azur'){R.az2=R.az3=1;saveDecor();}if(R&&b==='neonarcade'){R.hg1=1;saveDecor();}return r;};}
+/* Mesa Vista went up to two floors: a house bought before then has its pieces put back into storage and laid out again,
+   in the design it had, over both floors, once */
+{const R=decor.rooms.mesa;if(R&&!R.ms2&&garageOwned('mesa')){const S=intState(),L=INT_DESIGNS.mesa;let sid=S.sel.mesa;if(!sid||!L.find(d=>d.id===sid))sid=EST_SIG.mesa;
+  const D=L.find(d=>d.id===sid);(S.owned.mesa=S.owned.mesa||{})[sid]=1;S.sel.mesa=sid;store.set('intdes',S);R.items=[];
+  const need={};D.items.forEach(it=>need[it.k]=(need[it.k]||0)+1);Object.keys(need).forEach(k=>{const short=need[k]-inStorage(k);if(short>0)decor.inv[k]=(decor.inv[k]||0)+short;});
+  intApply('mesa',D,false);decor.rooms.mesa.ms2=1;saveDecor();}
+ else if(R&&!R.ms2)R.ms2=1;}
+/* every Maison Azur, Mesa Vista and hangar laid out from now on is already in the new rooms */
+{const ia=intApply;intApply=function(gid){const r=ia.apply(this,arguments),b=extBase(gid),R=decor.rooms[gid];if(R&&b==='azur'){R.az2=R.az3=1;saveDecor();}if(R&&b==='neonarcade'){R.hg1=1;saveDecor();}if(R&&b==='mesa'){R.ms2=1;saveDecor();}return r;};}
